@@ -27,7 +27,8 @@
   .chip { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
   .ok { display: none; color: #0e9f6e; font-size: 13px; margin-left: 6px; }
   .card.done .ok { display: inline; }
-  .tabs { position: fixed; top: 60px; left: 0; right: 0; height: 52px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 0 8px; z-index: 98; }
+  .tabs { position: fixed; top: 60px; left: 0; right: 0; height: 52px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; gap: 6px; align-items: center; justify-content: safe center; padding: 0 8px; z-index: 98; overflow-x: auto; }
+  @media (max-width: 440px) { .tab { padding: 7px 6px; font-size: 13px; white-space: nowrap; } .tabs { gap: 4px; padding: 0 4px; } .lw { display: none; } .sw { display: inline !important; } }
   .tab { background: #f3f4f6; border: 1px solid #e5e7eb; color: #374151; padding: 7px 14px; min-height: 40px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
   .tab.on { background: #1a56db; border-color: #1a56db; color: #fff; }
   .tab { padding: 7px 10px; }
@@ -55,13 +56,14 @@
   <div style="display:flex;gap:8px"><button class="stop" id="stopBtn" onclick="stopAll()">■ Стоп</button><button class="rst" onclick="resetAll()">Сброс</button></div>
 </div>
 <div class="tabs" id="tabs">
-  <button class="tab" onclick="openLesson(0)">Урок 1</button>
-  <button class="tab" onclick="openLesson(1)">Урок 2</button>
-  <button class="tab" onclick="openLesson(2)">Урок 3</button>
-  <button class="tab" id="phBtn" onclick="toggleMenu()">💬 Фразы ▾</button>
+  <button class="tab" onclick="openLesson(0)"><span class="lw">Урок 1</span><span class="sw" style="display:none">Ур.1</span></button>
+  <button class="tab" onclick="openLesson(1)"><span class="lw">Урок 2</span><span class="sw" style="display:none">Ур.2</span></button>
+  <button class="tab" onclick="openLesson(2)"><span class="lw">Урок 3</span><span class="sw" style="display:none">Ур.3</span></button>
+  <button class="tab" id="phBtn" onclick="toggleMenu(undefined, 'p')">💬 Фразы<span class="lw"> ▾</span></button>
+  <button class="tab" id="szBtn" onclick="toggleMenu(undefined, 's')">⚡ Сразу<span class="lw"> ▾</span></button>
 </div>
 <div class="menu" id="menu" onclick="if (event.target === this) toggleMenu(false)">
-  <div class="menuBox"><h3>💬 Живые фразы — выберите тему</h3><div id="menuList"></div></div>
+  <div class="menuBox"><h3 id="menuH">💬 Живые фразы — выберите тему</h3><div id="menuList"></div></div>
 </div>
 <div class="box">
   <div class="warn" id="warn"></div>
@@ -605,14 +607,152 @@ const PHRASE_TOPICS = [{"name":"Знакомство и приветствия",
 {"en":"I'll do my best.","tr":"[айл ду: май бЭст]","ru":"Я постараюсь.","w":[{"e":"best","t":"[бэст]","r":"лучший"}]},
 {"en":"Back to work.","tr":"[бэк ту wЁ:к]","ru":"Возвращаемся к работе.","w":[{"e":"work","t":"[wЁ:к]","r":"работа"}]}]}];
 // ==ФРАЗЫ: конец==
+// ===== «Английский сразу» (канал t.me/engsrazy), по 20 фраз в уроке =====
+// ==СРАЗУ: начало (собирается из сразу/source.txt)==
+const SRAZU = [{"name":"Предметы: действия с чашкой","items":[{"en":"Pick up the cup.","tr":"[пик ап зэ кап]","ru":"Возьми чашку.","w":[{"e":"pick up","t":"[пик ап]","r":"взять, поднять"},{"e":"cup","t":"[кап]","r":"чашка"}]},
+{"en":"Put the cup down on the table.","tr":"[пут зэ кап дАУн он зэ тЭЙбл]","ru":"Поставь чашку на стол.","w":[{"e":"put down","t":"[пут дАУн]","r":"поставить, положить"},{"e":"table","t":"[тЭЙбл]","r":"стол"}]},
+{"en":"Turn the cup around.","tr":"[тЁ:н зэ кап эрАУнд]","ru":"Поверни чашку другой стороной.","w":[{"e":"turn around","t":"[тЁ:н эрАУнд]","r":"повернуть"}]},
+{"en":"Move the cup aside.","tr":"[мУ:в зэ кап эсАЙд]","ru":"Отодвинь чашку в сторону.","w":[{"e":"move","t":"[му:в]","r":"двигать"},{"e":"aside","t":"[эсАЙд]","r":"в сторону"}]},
+{"en":"Move the cup over here.","tr":"[мУ:в зэ кап Оувэ хИэ]","ru":"Переставь чашку сюда.","w":[{"e":"over here","t":"[Оувэ хИэ]","r":"сюда, вот сюда"}]},
+{"en":"Put the cup in the cabinet.","tr":"[пут зэ кап ин зэ кЭбинэт]","ru":"Поставь чашку в шкаф.","w":[{"e":"cabinet","t":"[кЭбинэт]","r":"шкаф"}]},
+{"en":"Take it out of the cabinet.","tr":"[тЭЙк ит АУт ов зэ кЭбинэт]","ru":"Достань её из шкафа.","w":[{"e":"take out","t":"[тЭЙк АУт]","r":"достать, вынуть"},{"e":"out of","t":"[АУт ов]","r":"из"}]},
+{"en":"Give the cup to me.","tr":"[гив зэ кап ту ми:]","ru":"Дай чашку мне.","w":[{"e":"give","t":"[гив]","r":"давать"},{"e":"to me","t":"[ту ми:]","r":"мне"}]},
+{"en":"Hold the cup by the handle.","tr":"[хОУлд зэ кап бАЙ зэ хЭндл]","ru":"Держи чашку за ручку.","w":[{"e":"hold","t":"[хОУлд]","r":"держать"},{"e":"handle","t":"[хЭндл]","r":"ручка"}]},
+{"en":"Lift the cup up.","tr":"[лифт зэ кап ап]","ru":"Подними чашку.","w":[{"e":"lift up","t":"[лифт ап]","r":"поднять"}]},
+{"en":"Lower the cup slowly.","tr":"[лОУэ зэ кап слОУли]","ru":"Медленно опусти чашку.","w":[{"e":"lower","t":"[лОУэ]","r":"опустить"},{"e":"slowly","t":"[слОУли]","r":"медленно"}]},
+{"en":"Tilt the cup slightly.","tr":"[тилт зэ кап слАЙтли]","ru":"Слегка наклони чашку.","w":[{"e":"tilt","t":"[тилт]","r":"наклонить"},{"e":"slightly","t":"[слАЙтли]","r":"слегка"}]},
+{"en":"Don't spill the drink.","tr":"[дОУнт спил зэ дринк]","ru":"Не пролей напиток.","w":[{"e":"spill","t":"[спил]","r":"пролить"},{"e":"drink","t":"[дринк]","r":"напиток"}]},
+{"en":"Keep the cup steady.","tr":"[кИ:п зэ кап стЭди]","ru":"Держи чашку ровно, не тряси.","w":[{"e":"keep","t":"[ки:п]","r":"держать, сохранять"},{"e":"steady","t":"[стЭди]","r":"устойчиво, ровно"}]},
+{"en":"Bring the cup closer.","tr":"[бринг зэ кап клОУсэ]","ru":"Поднеси чашку ближе.","w":[{"e":"bring","t":"[бринг]","r":"принести, поднести"},{"e":"closer","t":"[клОУсэ]","r":"ближе"}]},
+{"en":"Move the cup farther away.","tr":"[мУ:в зэ кап фА:зэ эwЭЙ]","ru":"Отодвинь чашку подальше.","w":[{"e":"farther","t":"[фА:зэ]","r":"дальше"},{"e":"away","t":"[эwЭЙ]","r":"прочь, в сторону"}]},
+{"en":"Look at the cup.","tr":"[лук эт зэ кап]","ru":"Посмотри на чашку.","w":[{"e":"look at","t":"[лук эт]","r":"смотреть на"}]},
+{"en":"Check if it's clean.","tr":"[чэк иф итс клИ:н]","ru":"Проверь, чистая ли она.","w":[{"e":"check","t":"[чэк]","r":"проверить"},{"e":"clean","t":"[кли:н]","r":"чистый"}]},
+{"en":"Shake the cup gently.","tr":"[шЭЙк зэ кап джЭнтли]","ru":"Осторожно встряхни чашку.","w":[{"e":"shake","t":"[шэйк]","r":"трясти, встряхнуть"},{"e":"gently","t":"[джЭнтли]","r":"мягко, осторожно"}]},
+{"en":"Be careful! Don't drop the cup.","tr":"[би кЭэфул! дОУнт дроп зэ кап]","ru":"Осторожно! Не урони чашку.","w":[{"e":"careful","t":"[кЭэфул]","r":"осторожный"},{"e":"drop","t":"[дроп]","r":"уронить"}]}]},
+{"name":"Предметы (конец) и Кухня","items":[{"en":"Carry the cup carefully.","tr":"[кЭри зэ кап кЭэфэли]","ru":"Неси чашку осторожно.","w":[{"e":"carry","t":"[кЭри]","r":"нести"},{"e":"carefully","t":"[кЭэфэли]","r":"осторожно"}]},
+{"en":"Set the cup down gently.","tr":"[сэт зэ кап дАУн джЭнтли]","ru":"Аккуратно поставь чашку.","w":[{"e":"set down","t":"[сэт дАУн]","r":"поставить"}]},
+{"en":"Pour some water into the cup.","tr":"[по: сам wО:тэ Инту зэ кап]","ru":"Налей немного воды в чашку.","w":[{"e":"pour","t":"[по:]","r":"наливать"},{"e":"water","t":"[wО:тэ]","r":"вода"},{"e":"into","t":"[Инту]","r":"в (внутрь)"}]},
+{"en":"Add some sugar.","tr":"[эд сам шУгэ]","ru":"Добавь немного сахара.","w":[{"e":"add","t":"[эд]","r":"добавить"},{"e":"sugar","t":"[шУгэ]","r":"сахар"}]},
+{"en":"Stir the drink.","tr":"[стЁ: зэ дринк]","ru":"Размешай напиток.","w":[{"e":"stir","t":"[стЁ:]","r":"размешивать"}]},
+{"en":"Bring the cup to your lips.","tr":"[бринг зэ кап ту йо: липс]","ru":"Поднеси чашку к губам.","w":[{"e":"lips","t":"[липс]","r":"губы"}]},
+{"en":"Take a sip.","tr":"[тЭЙк э сип]","ru":"Сделай глоток.","w":[{"e":"sip","t":"[сип]","r":"глоток"}]},
+{"en":"Be careful, it's hot.","tr":"[би кЭэфул, итс хот]","ru":"Осторожно, горячее.","w":[{"e":"hot","t":"[хот]","r":"горячий"}]},
+{"en":"Drink from the cup.","tr":"[дринк фром зэ кап]","ru":"Пей из чашки.","w":[{"e":"drink","t":"[дринк]","r":"пить"},{"e":"from","t":"[фром]","r":"из"}]},
+{"en":"Finish your drink.","tr":"[фИниш йо: дринк]","ru":"Допей свой напиток.","w":[{"e":"finish","t":"[фИниш]","r":"закончить, допить"}]},
+{"en":"Wash the cup.","tr":"[wош зэ кап]","ru":"Помой чашку.","w":[{"e":"wash","t":"[wош]","r":"мыть"}]},
+{"en":"Turn the cup upside down.","tr":"[тЁ:н зэ кап Апсайд дАУн]","ru":"Переверни чашку вверх дном.","w":[{"e":"upside down","t":"[Апсайд дАУн]","r":"вверх дном"}]},
+{"en":"Leave the cup there.","tr":"[ли:в зэ кап зЭэ]","ru":"Оставь чашку там.","w":[{"e":"leave","t":"[ли:в]","r":"оставить"}]},
+{"en":"Hi! How are you?","tr":"[хАЙ! хАУ а: йу]","ru":"Привет! Как дела?","w":[{"e":"how are you","t":"[хАУ а: йу]","r":"как дела"}]},
+{"en":"Hi! I'm good. How about you?","tr":"[хАЙ! айм гуд. хАУ эбАУт йу]","ru":"Привет! Хорошо. А у тебя?","w":[{"e":"good","t":"[гуд]","r":"хорошо"},{"e":"how about you","t":"[хАУ эбАУт йу]","r":"а ты? а у тебя?"}]},
+{"en":"I'm good too.","tr":"[айм гуд ту:]","ru":"У меня тоже хорошо.","w":[{"e":"too","t":"[ту:]","r":"тоже"}]},
+{"en":"I've got some coffee. Would you like some?","tr":"[айв гот сам кОфи. wуд йу лАЙк сам]","ru":"У меня есть кофе. Хочешь немного?","w":[{"e":"I've got","t":"[айв гот]","r":"у меня есть"},{"e":"coffee","t":"[кОфи]","r":"кофе"},{"e":"would you like","t":"[wуд йу лАЙк]","r":"хочешь, не хочешь ли"}]},
+{"en":"Yes, please. Just a little.","tr":"[йэс, плИ:з. джаст э литл]","ru":"Да, пожалуйста. Совсем чуть-чуть.","w":[{"e":"please","t":"[пли:з]","r":"пожалуйста"},{"e":"just a little","t":"[джаст э литл]","r":"совсем немного"}]},
+{"en":"Can I use this cup?","tr":"[кэн ай йУ:з зис кап]","ru":"Можно мне взять эту чашку?","w":[{"e":"can I","t":"[кэн ай]","r":"можно мне"},{"e":"use","t":"[йу:з]","r":"использовать"}]},
+{"en":"Yes, of course. It looks like mine.","tr":"[йэс, ов кО:с. ит лукс лАЙк мАЙн]","ru":"Да, конечно. Похожа на мою.","w":[{"e":"of course","t":"[ов кО:с]","r":"конечно"},{"e":"looks like","t":"[лукс лайк]","r":"похоже на"},{"e":"mine","t":"[майн]","r":"мой"}]}]},
+{"name":"Кухня","items":[{"en":"I'd like some milk in my coffee.","tr":"[айд лАЙк сам милк ин май кОфи]","ru":"Я бы хотел молока в кофе.","w":[{"e":"I'd like","t":"[айд лайк]","r":"я бы хотел"},{"e":"milk","t":"[милк]","r":"молоко"}]},
+{"en":"Sure. Could you open the fridge and pass me the milk?","tr":"[шо:. куд йу Оупэн зэ фридж энд па:с ми: зэ милк]","ru":"Конечно. Можешь открыть холодильник и передать мне молоко?","w":[{"e":"sure","t":"[шо:]","r":"конечно"},{"e":"fridge","t":"[фридж]","r":"холодильник"},{"e":"pass","t":"[па:с]","r":"передать"}]},
+{"en":"Oh no! We're running out of milk.","tr":"[Оу нОУ! wиэ рАнинг АУт ов милк]","ru":"О нет! У нас заканчивается молоко.","w":[{"e":"run out of","t":"[ран АУт ов]","r":"заканчиваться (о запасах)"}]},
+{"en":"I'll get some on my way home.","tr":"[айл гэт сам он май wЭЙ хОУм]","ru":"Куплю по дороге домой.","w":[{"e":"get","t":"[гэт]","r":"достать, купить"},{"e":"on my way home","t":"[он май wэй хОУм]","r":"по дороге домой"}]},
+{"en":"How about a cup of tea? Would you like some?","tr":"[хАУ эбАУт э кап ов ти:? wуд йу лАЙк сам]","ru":"Как насчёт чашки чая? Хочешь?","w":[{"e":"how about","t":"[хАУ эбАУт]","r":"как насчёт"},{"e":"tea","t":"[ти:]","r":"чай"}]},
+{"en":"Sounds good. Pour a little into my cup, please.","tr":"[сАУндз гуд. по: э литл Инту май кап, плИ:з]","ru":"Звучит отлично. Налей мне немного в чашку, пожалуйста.","w":[{"e":"sounds good","t":"[сАУндз гуд]","r":"звучит хорошо, давай"}]},
+{"en":"Be careful! Don't spill the tea.","tr":"[би кЭэфул! дОУнт спил зэ ти:]","ru":"Осторожно! Не пролей чай.","w":[{"e":"spill","t":"[спил]","r":"пролить"}]},
+{"en":"I'll do my best. The cup's quite full.","tr":"[айл ду: май бэст. зэ капс кwАЙт фул]","ru":"Постараюсь. Чашка довольно полная.","w":[{"e":"do my best","t":"[ду: май бэст]","r":"постараться"},{"e":"quite","t":"[кwайт]","r":"довольно"},{"e":"full","t":"[фул]","r":"полный"}]},
+{"en":"Just a little, please.","tr":"[джаст э литл, плИ:з]","ru":"Совсем немного, пожалуйста.","w":[{"e":"a little","t":"[э литл]","r":"немного"}]},
+{"en":"Sure. Let me know when to stop.","tr":"[шо:. лэт ми: нОУ wэн ту стоп]","ru":"Конечно. Скажи, когда хватит.","w":[{"e":"let me know","t":"[лэт ми: нОУ]","r":"дай мне знать"},{"e":"stop","t":"[стоп]","r":"остановиться"}]},
+{"en":"I need a chair. Where can I get one?","tr":"[ай нИ:д э чЭэ. wЭэ кэн ай гэт wан]","ru":"Мне нужен стул. Где его взять?","w":[{"e":"need","t":"[ни:д]","r":"нуждаться"},{"e":"chair","t":"[чЭэ]","r":"стул"},{"e":"where","t":"[wЭэ]","r":"где"}]},
+{"en":"How about this one? Is it okay?","tr":"[хАУ эбАУт зис wан? из ит оукЭЙ]","ru":"Как насчёт этого? Подойдёт?","w":[{"e":"this one","t":"[зис wан]","r":"этот"},{"e":"okay","t":"[оукЭЙ]","r":"нормально, подходит"}]},
+{"en":"This one looks good.","tr":"[зис wан лукс гуд]","ru":"Этот выглядит хорошо.","w":[{"e":"looks good","t":"[лукс гуд]","r":"выглядит хорошо"}]},
+{"en":"Can I use it?","tr":"[кэн ай йУ:з ит]","ru":"Можно мне его взять?","w":[{"e":"use","t":"[йу:з]","r":"использовать, пользоваться"}]},
+{"en":"Let me move this chair for you.","tr":"[лэт ми: му:в зис чЭэ фо: йу]","ru":"Давай я передвину тебе стул.","w":[{"e":"let me","t":"[лэт ми:]","r":"давай я"},{"e":"for you","t":"[фо: йу]","r":"для тебя"}]},
+{"en":"Thanks. That's much better.","tr":"[сэнкс. зэтс мач бЭтэ]","ru":"Спасибо. Так намного лучше.","w":[{"e":"thanks","t":"[сэнкс]","r":"спасибо"},{"e":"much better","t":"[мач бЭтэ]","r":"намного лучше"}]},
+{"en":"Can you pass me the sugar?","tr":"[кэн йу па:с ми: зэ шУгэ]","ru":"Можешь передать мне сахар?","w":[{"e":"pass","t":"[па:с]","r":"передать"},{"e":"sugar","t":"[шУгэ]","r":"сахар"}]},
+{"en":"Sure. Here you go.","tr":"[шо:. хИэ йу гОУ]","ru":"Конечно. Держи.","w":[{"e":"here you go","t":"[хИэ йу гОУ]","r":"вот, держи"}]},
+{"en":"Do you like it? How is it?","tr":"[ду: йу лАЙк ит? хАУ из ит]","ru":"Тебе нравится? Ну как?","w":[{"e":"like","t":"[лайк]","r":"нравиться"},{"e":"how is it","t":"[хАУ из ит]","r":"ну как?"}]},
+{"en":"It's much better than I expected.","tr":"[итс мач бЭтэ зэн ай икспЭктид]","ru":"Намного лучше, чем я ожидал.","w":[{"e":"than","t":"[зэн]","r":"чем"},{"e":"expected","t":"[икспЭктид]","r":"ожидал"}]}]},
+{"name":"Кухня","items":[{"en":"Would you like a little more?","tr":"[wуд йу лАЙк э литл мо:]","ru":"Хочешь ещё немного?","w":[{"e":"a little more","t":"[э литл мо:]","r":"ещё немного"}]},
+{"en":"No, thanks. I'm good.","tr":"[нОУ, сэнкс. айм гуд]","ru":"Нет, спасибо. Мне хватит.","w":[{"e":"I'm good","t":"[айм гуд]","r":"мне хватит, всё хорошо"}]},
+{"en":"What do you feel like eating?","tr":"[wот ду: йу фИ:л лАЙк И:тинг]","ru":"Что тебе хочется поесть?","w":[{"e":"feel like","t":"[фи:л лайк]","r":"хотеться"},{"e":"eating","t":"[И:тинг]","r":"есть, кушать"}]},
+{"en":"I don't know. What's available?","tr":"[ай дОУнт нОУ. wотс эвЭЙлэбл]","ru":"Не знаю. А что есть?","w":[{"e":"available","t":"[эвЭЙлэбл]","r":"доступный, имеющийся"}]},
+{"en":"We've got some cake and a few eggs.","tr":"[wи:в гот сам кЭЙк энд э фьЮ: эгз]","ru":"У нас есть торт и несколько яиц.","w":[{"e":"cake","t":"[кэйк]","r":"торт"},{"e":"a few","t":"[э фью:]","r":"несколько"},{"e":"eggs","t":"[эгз]","r":"яйца"}]},
+{"en":"I'd like a couple of eggs, please.","tr":"[айд лАЙк э кАпл ов эгз, плИ:з]","ru":"Мне пару яиц, пожалуйста.","w":[{"e":"a couple of","t":"[э кАпл ов]","r":"пара, парочка"}]},
+{"en":"You might want to use both hands.","tr":"[йу мАЙт wонт ту йу:з бОУс хЭндз]","ru":"Лучше возьми обеими руками.","w":[{"e":"might want to","t":"[майт wонт ту]","r":"лучше бы, стоит"},{"e":"both","t":"[бОУс]","r":"оба"},{"e":"hands","t":"[хэндз]","r":"руки"}]},
+{"en":"Good idea. It's heavier than I thought.","tr":"[гуд айдИэ. итс хЭвиэ зэн ай сО:т]","ru":"Хорошая мысль. Тяжелее, чем я думал.","w":[{"e":"heavier","t":"[хЭвиэ]","r":"тяжелее"},{"e":"thought","t":"[со:т]","r":"думал"}]},
+{"en":"Could you put these plates on the table?","tr":"[куд йу пут зи:з плЭЙтс он зэ тЭЙбл]","ru":"Можешь поставить эти тарелки на стол?","w":[{"e":"could you","t":"[куд йу]","r":"не мог бы ты"},{"e":"plates","t":"[плэйтс]","r":"тарелки"}]},
+{"en":"Sure. How many do we need?","tr":"[шо:. хАУ мЭни ду: wи нИ:д]","ru":"Конечно. Сколько нам нужно?","w":[{"e":"how many","t":"[хАУ мЭни]","r":"сколько"}]},
+{"en":"I can't find the fork.","tr":"[ай кА:нт фАЙнд зэ фо:к]","ru":"Не могу найти вилку.","w":[{"e":"find","t":"[файнд]","r":"найти"},{"e":"fork","t":"[фо:к]","r":"вилка"}]},
+{"en":"Have you checked the fridge?","tr":"[хэв йу чэкт зэ фридж]","ru":"А в холодильнике смотрел?","w":[{"e":"checked","t":"[чэкт]","r":"проверил"},{"e":"fridge","t":"[фридж]","r":"холодильник"}]},
+{"en":"Got it! It was in there.","tr":"[гот ит! ит wоз ин зЭэ]","ru":"Нашёл! Она была там.","w":[{"e":"got it","t":"[гот ит]","r":"есть! нашёл"},{"e":"in there","t":"[ин зЭэ]","r":"там, внутри"}]},
+{"en":"There's something on the floor. What's that?","tr":"[зЭэз сАмсинг он зэ фло:. wотс зэт]","ru":"Там что-то на полу. Что это?","w":[{"e":"something","t":"[сАмсинг]","r":"что-то"},{"e":"floor","t":"[фло:]","r":"пол"}]},
+{"en":"Oh, it's a frying pan. I'll pick it up.","tr":"[Оу, итс э фрАЙинг пэн. айл пик ит ап]","ru":"А, это сковородка. Сейчас подниму.","w":[{"e":"frying pan","t":"[фрАЙинг пэн]","r":"сковородка"},{"e":"pick up","t":"[пик ап]","r":"поднять"}]},
+{"en":"Actually, I'm not that hungry.","tr":"[Экчуэли, айм нот зэт хАнгри]","ru":"Вообще-то, я не так уж голоден.","w":[{"e":"actually","t":"[Экчуэли]","r":"вообще-то"},{"e":"hungry","t":"[хАнгри]","r":"голодный"}]},
+{"en":"Same here. Let's leave it for later.","tr":"[сЭЙм хИэ. лэтс ли:в ит фо: лЭЙтэ]","ru":"Я тоже. Оставим на потом.","w":[{"e":"same here","t":"[сэйм хИэ]","r":"я тоже, у меня так же"},{"e":"for later","t":"[фо: лЭЙтэ]","r":"на потом"}]},
+{"en":"Let's put everything away.","tr":"[лэтс пут Эврисинг эwЭЙ]","ru":"Давай всё уберём.","w":[{"e":"put away","t":"[пут эwЭЙ]","r":"убрать"},{"e":"everything","t":"[Эврисинг]","r":"всё"}]},
+{"en":"Good idea. I'll put the plates away.","tr":"[гуд айдИэ. айл пут зэ плЭЙтс эwЭЙ]","ru":"Хорошая мысль. Я уберу тарелки.","w":[{"e":"good idea","t":"[гуд айдИэ]","r":"хорошая мысль"}]},
+{"en":"Could you hand me your cup?","tr":"[куд йу хэнд ми: йо: кап]","ru":"Можешь дать мне свою чашку?","w":[{"e":"hand","t":"[хэнд]","r":"передать (из рук в руки)"}]}]},
+{"name":"Кухня (конец) и Разговор: знакомство","items":[{"en":"Here you go. Thanks for the coffee.","tr":"[хИэ йу гОУ. сэнкс фо: зэ кОфи]","ru":"Держи. Спасибо за кофе.","w":[{"e":"thanks for","t":"[сэнкс фо:]","r":"спасибо за"}]},
+{"en":"Nice to meet you!","tr":"[нАЙс ту ми:т йу]","ru":"Рад познакомиться!","w":[{"e":"nice","t":"[найс]","r":"приятно"},{"e":"meet","t":"[ми:т]","r":"знакомиться, встречать"}]},
+{"en":"How are you doing?","tr":"[хАУ а: йу дУ:инг]","ru":"Как поживаешь?","w":[{"e":"doing","t":"[дУ:инг]","r":"поживать, делать"}]},
+{"en":"Have we met before?","tr":"[хэв wи мэт бифО:]","ru":"Мы раньше не встречались?","w":[{"e":"met","t":"[мэт]","r":"встречались"},{"e":"before","t":"[бифО:]","r":"раньше"}]},
+{"en":"Good to see you!","tr":"[гуд ту си: йу]","ru":"Рад тебя видеть!","w":[{"e":"see","t":"[си:]","r":"видеть"}]},
+{"en":"How's it going?","tr":"[хАУз ит гОУинг]","ru":"Как дела?","w":[{"e":"how's it going","t":"[хАУз ит гОУинг]","r":"как дела, как жизнь"}]},
+{"en":"How long have you been living in L.A.?","tr":"[хАУ лонг хэв йу би:н лИвинг ин эл эЙ]","ru":"Как давно ты живёшь в Лос-Анджелесе?","w":[{"e":"how long","t":"[хАУ лонг]","r":"как долго"},{"e":"living","t":"[лИвинг]","r":"живёшь"},{"e":"L.A.","t":"[эл эЙ]","r":"Лос-Анджелес"}]},
+{"en":"Where did you live before you moved here?","tr":"[wЭэ дид йу лив бифО: йу му:вд хИэ]","ru":"Где ты жил до переезда сюда?","w":[{"e":"moved","t":"[му:вд]","r":"переехал"}]},
+{"en":"What brought you to L.A.?","tr":"[wот брО:т йу ту эл эЙ]","ru":"Что привело тебя в Лос-Анджелес?","w":[{"e":"brought","t":"[бро:т]","r":"привело, принёс"}]},
+{"en":"How do you like living here?","tr":"[хАУ ду: йу лАЙк лИвинг хИэ]","ru":"Как тебе здесь живётся?","w":[{"e":"how do you like","t":"[хАУ ду: йу лайк]","r":"как тебе (нравится)"}]},
+{"en":"How are you finding America, so far?","tr":"[хАУ а: йу фАЙндинг эмЭрикэ, сОУ фа:]","ru":"Какие пока впечатления от Америки?","w":[{"e":"finding","t":"[фАЙндинг]","r":"находить (каким)"},{"e":"so far","t":"[сОУ фа:]","r":"пока, до сих пор"}]},
+{"en":"Where do you live in New York?","tr":"[wЭэ ду: йу лив ин нью йО:к]","ru":"Где ты живёшь в Нью-Йорке?","w":[{"e":"where","t":"[wЭэ]","r":"где"}]},
+{"en":"What do you do in your free time?","tr":"[wот ду: йу ду: ин йо: фри: тАЙм]","ru":"Чем занимаешься в свободное время?","w":[{"e":"free time","t":"[фри: тайм]","r":"свободное время"}]},
+{"en":"How did you get into that?","tr":"[хАУ дид йу гэт Инту зэт]","ru":"Как ты начал этим заниматься?","w":[{"e":"get into","t":"[гэт Инту]","r":"увлечься, начать заниматься"}]},
+{"en":"What are you into?","tr":"[wот а: йу Инту]","ru":"Чем ты увлекаешься?","w":[{"e":"be into","t":"[би: Инту]","r":"увлекаться"}]},
+{"en":"What do you do for work?","tr":"[wот ду: йу ду: фо: wЁ:к]","ru":"Чем ты занимаешься по работе?","w":[{"e":"for work","t":"[фо: wЁ:к]","r":"по работе"}]},
+{"en":"How long have you been doing that?","tr":"[хАУ лонг хэв йу би:н дУ:инг зэт]","ru":"Как давно ты этим занимаешься?","w":[{"e":"been doing","t":"[би:н дУ:инг]","r":"занимаешься (уже какое-то время)"}]},
+{"en":"Oh, really? How come?","tr":"[Оу, рИэли? хАУ кам]","ru":"Правда? А почему?","w":[{"e":"really","t":"[рИэли]","r":"правда"},{"e":"how come","t":"[хАУ кам]","r":"как так, почему"}]},
+{"en":"Tell me more.","tr":"[тэл ми: мо:]","ru":"Расскажи подробнее.","w":[{"e":"tell","t":"[тэл]","r":"рассказать"},{"e":"more","t":"[мо:]","r":"больше"}]},
+{"en":"How did it go?","tr":"[хАУ дид ит гОУ]","ru":"Как всё прошло?","w":[{"e":"go","t":"[гОУ]","r":"идти, проходить"}]}]},
+{"name":"Разговор: реакции, просьбы, уточнения","items":[{"en":"Did you enjoy it?","tr":"[дид йу инджОЙ ит]","ru":"Тебе понравилось?","w":[{"e":"enjoy","t":"[инджОЙ]","r":"получать удовольствие"}]},
+{"en":"What about you?","tr":"[wот эбАУт йу]","ru":"А ты? А у тебя?","w":[{"e":"what about","t":"[wот эбАУт]","r":"а как насчёт"}]},
+{"en":"No way!","tr":"[нОУ wЭЙ]","ru":"Да ладно! Не может быть!","w":[{"e":"no way","t":"[нОУ wэй]","r":"не может быть"}]},
+{"en":"You're kidding!","tr":"[йо: кИдинг]","ru":"Ты шутишь!","w":[{"e":"kidding","t":"[кИдинг]","r":"шутить"}]},
+{"en":"That's awesome!","tr":"[зэтс О:сэм]","ru":"Круто! Здорово!","w":[{"e":"awesome","t":"[О:сэм]","r":"потрясающий, крутой"}]},
+{"en":"That makes sense.","tr":"[зэт мЭЙкс сэнс]","ru":"Логично. Понятно.","w":[{"e":"make sense","t":"[мэйк сэнс]","r":"иметь смысл"}]},
+{"en":"I'm not so sure about that.","tr":"[айм нот сОУ шо: эбАУт зэт]","ru":"Я насчёт этого не уверен.","w":[{"e":"sure","t":"[шо:]","r":"уверен"},{"e":"about that","t":"[эбАУт зэт]","r":"насчёт этого"}]},
+{"en":"Could you help me out?","tr":"[куд йу хэлп ми: АУт]","ru":"Не мог бы ты мне помочь?","w":[{"e":"help out","t":"[хэлп АУт]","r":"выручить, помочь"}]},
+{"en":"You need a hand with that?","tr":"[йу ни:д э хЭнд wиз зэт]","ru":"Тебе помочь с этим?","w":[{"e":"a hand","t":"[э хэнд]","r":"помощь (досл. рука)"}]},
+{"en":"That would be great!","tr":"[зэт wуд би: грЭЙт]","ru":"Было бы здорово!","w":[{"e":"great","t":"[грэйт]","r":"отлично"}]},
+{"en":"No worries.","tr":"[нОУ wАриз]","ru":"Ничего страшного. Без проблем.","w":[{"e":"worries","t":"[wАриз]","r":"беспокойства"}]},
+{"en":"Do you mind if I sit here?","tr":"[ду: йу мАЙнд иф ай сит хИэ]","ru":"Ты не против, если я здесь сяду?","w":[{"e":"mind","t":"[майнд]","r":"возражать, быть против"},{"e":"sit","t":"[сит]","r":"сидеть, сесть"}]},
+{"en":"I got it.","tr":"[ай гот ит]","ru":"Понял.","w":[{"e":"got it","t":"[гот ит]","r":"понял"}]},
+{"en":"Did I get that right?","tr":"[дид ай гэт зэт рАЙт]","ru":"Я правильно понял?","w":[{"e":"right","t":"[райт]","r":"правильно"}]},
+{"en":"Sorry, I didn't catch that.","tr":"[сОри, ай дИднт кэтч зэт]","ru":"Извини, я не расслышал.","w":[{"e":"catch","t":"[кэтч]","r":"поймать, расслышать"}]},
+{"en":"Could you say that again?","tr":"[куд йу сЭЙ зэт эгЭн]","ru":"Можешь повторить?","w":[{"e":"say","t":"[сэй]","r":"сказать"},{"e":"again","t":"[эгЭн]","r":"снова"}]},
+{"en":"I'm not sure I follow.","tr":"[айм нот шо: ай фОлоу]","ru":"Я не совсем понимаю твою мысль.","w":[{"e":"follow","t":"[фОлоу]","r":"следовать, понимать (мысль)"}]},
+{"en":"Are you free tomorrow?","tr":"[а: йу фри: тэмОроу]","ru":"Ты завтра свободен?","w":[{"e":"free","t":"[фри:]","r":"свободный"},{"e":"tomorrow","t":"[тэмОроу]","r":"завтра"}]},
+{"en":"Let's catch up.","tr":"[лэтс кэтч ап]","ru":"Давай встретимся и поболтаем.","w":[{"e":"catch up","t":"[кэтч ап]","r":"наверстать, пообщаться после перерыва"}]},
+{"en":"What time works for you?","tr":"[wот тАЙм wЁ:кс фо: йу]","ru":"В какое время тебе удобно?","w":[{"e":"works for you","t":"[wЁ:кс фо: йу]","r":"подходит тебе"}]}]},
+{"name":"Разговор: встречи, поддержка, прощание","items":[{"en":"Sounds good to me.","tr":"[сАУндз гуд ту ми:]","ru":"Мне подходит.","w":[{"e":"sounds good","t":"[сАУндз гуд]","r":"звучит хорошо"}]},
+{"en":"Where shall we meet?","tr":"[wЭэ шэл wи ми:т]","ru":"Где встретимся?","w":[{"e":"shall we","t":"[шэл wи]","r":"нам (предложение)"},{"e":"meet","t":"[ми:т]","r":"встретиться"}]},
+{"en":"You've got this!","tr":"[йу:в гот зис]","ru":"Ты справишься!","w":[{"e":"you've got this","t":"[йу:в гот зис]","r":"ты справишься"}]},
+{"en":"I know what you mean.","tr":"[ай нОУ wот йу ми:н]","ru":"Понимаю, о чём ты.","w":[{"e":"mean","t":"[ми:н]","r":"иметь в виду"}]},
+{"en":"I'm sorry to hear that.","tr":"[айм сОри ту хИэ зэт]","ru":"Жаль это слышать.","w":[{"e":"sorry","t":"[сОри]","r":"жаль"},{"e":"hear","t":"[хИэ]","r":"слышать"}]},
+{"en":"I hope things get better soon.","tr":"[ай хОУп сингз гэт бЭтэ су:н]","ru":"Надеюсь, скоро всё наладится.","w":[{"e":"hope","t":"[хОУп]","r":"надеяться"},{"e":"things","t":"[сингз]","r":"дела"},{"e":"soon","t":"[су:н]","r":"скоро"}]},
+{"en":"Let me know if you need anything.","tr":"[лэт ми: нОУ иф йу ни:д Энисинг]","ru":"Дай знать, если тебе что-нибудь понадобится.","w":[{"e":"anything","t":"[Энисинг]","r":"что-нибудь"}]},
+{"en":"It was nice talking to you.","tr":"[ит wоз нАЙс тО:кинг ту йу]","ru":"Было приятно пообщаться.","w":[{"e":"talking","t":"[тО:кинг]","r":"разговаривать"}]},
+{"en":"Anyway, I've got to go.","tr":"[Эниwэй, айв гот ту гОУ]","ru":"Ну ладно, мне пора.","w":[{"e":"anyway","t":"[Эниwэй]","r":"в любом случае, ну ладно"},{"e":"I've got to","t":"[айв гот ту]","r":"мне надо"}]},
+{"en":"Have a good one!","tr":"[хэв э гуд wан]","ru":"Хорошего дня! Всего хорошего!","w":[{"e":"have a good one","t":"[хэв э гуд wан]","r":"всего хорошего"}]},
+{"en":"I'll see you around!","tr":"[айл си: йу эрАУнд]","ru":"Ещё увидимся!","w":[{"e":"around","t":"[эрАУнд]","r":"поблизости, вокруг"}]},
+{"en":"Take care!","tr":"[тЭЙк кЭэ]","ru":"Береги себя!","w":[{"e":"take care","t":"[тэйк кЭэ]","r":"береги себя, пока"}]}]}];
+// ==СРАЗУ: конец==
 
 // Все уроки: сначала Бебрис, потом темы «Живые фразы». У каждого свой ключ для прогресса.
 const lessonInfo = [
   { title: 'Урок 1: Тренажёр', key: 'u1' }, { title: 'Урок 2: Тренажёр', key: 'u2' }, { title: 'Урок 3: Тренажёр', key: 'u3' },
   ...PHRASE_TOPICS.map((t, k) => ({ title: 'Фразы: ' + t.name, name: t.name, key: 'p' + (k + 1) })),
+  ...SRAZU.map((t, k) => ({ title: 'Сразу, урок ' + (k + 1) + ': ' + t.name, name: 'Урок ' + (k + 1) + ' — ' + t.name, key: 's' + (k + 1) })),
 ];
-const lessons = [L1, L2, L3, ...PHRASE_TOPICS.map(t => t.items)];
+const lessons = [L1, L2, L3, ...PHRASE_TOPICS.map(t => t.items), ...SRAZU.map(t => t.items)];
 const FIRST_PHRASE = 3; // номер первого урока «Живые фразы»
+const FIRST_SRAZU = FIRST_PHRASE + PHRASE_TOPICS.length; // номер первого урока «Английский сразу»
+const grpOf = n => n >= FIRST_SRAZU ? 's' : n >= FIRST_PHRASE ? 'p' : '';
 
 // ===== Что умеет браузер =====
 // Во встроенном браузере Telegram (Android) и в некоторых других нет голоса диктора и/или микрофона.
@@ -664,19 +804,23 @@ function openLesson(n) {
   const t = lessonInfo[cur].title;
   $('ttl').textContent = t;
   document.title = t;
-  document.querySelectorAll('.tab').forEach((b, k) => b.classList.toggle('on', k === cur || (b.id === 'phBtn' && cur >= FIRST_PHRASE)));
+  document.querySelectorAll('.tab').forEach((b, k) => b.classList.toggle('on', k === cur || (b.id === 'phBtn' && grpOf(cur) === 'p') || (b.id === 'szBtn' && grpOf(cur) === 's')));
   toggleMenu(false);
   draw();
   window.scrollTo(0, 0);
 }
 
-// Меню тем «Живые фразы»
-function toggleMenu(show) {
+// Меню: темы «Живые фразы» (grp 'p') или уроки «Английский сразу» (grp 's')
+let menuGrp = 'p';
+function toggleMenu(show, grp) {
   const m = $('menu');
-  if (show === undefined) show = !m.classList.contains('open');
+  grp = grp || menuGrp;
+  if (show === undefined) show = !(m.classList.contains('open') && menuGrp === grp);
+  menuGrp = grp;
   if (show) {
+    $('menuH').textContent = grp === 's' ? '⚡ Английский сразу — выберите урок' : '💬 Живые фразы — выберите тему';
     $('menuList').innerHTML = lessonInfo.map((x, n) => {
-      if (n < FIRST_PHRASE) return '';
+      if (grpOf(n) !== grp) return '';
       const d = store.get(x.key, []);
       const cnt = Array.isArray(d) ? d.length : 0;
       return `<button class="mi ${n === cur ? 'on' : ''}" onclick="openLesson(${n})"><span>${esc(x.name)}</span>` +
@@ -999,7 +1143,7 @@ function words(s) {
   // как ещё распознавание может записать то же самое
   s = s.replace(/\bwanna\b/g, 'want to').replace(/\bgonna\b/g, 'going to').replace(/\bgotta\b/g, 'got to')
        .replace(/\beveryday\b/g, 'every day').replace(/\bon[- ]line\b/g, 'online').replace(/\btravell/g, 'travel')
-       .replace(/\bok\b/g, 'okay');
+       .replace(/\bok\b/g, 'okay').replace(/\bl\.\s?a\./g, 'la');
   s = s.replace(/[^a-z0-9\s]/g, ' ');
   return s.split(/\s+/).filter(Boolean).map(w => NUM[w] || w);
 }
