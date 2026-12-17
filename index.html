@@ -1249,13 +1249,24 @@ function fullCheck() {
     let got = false;
     let heard = '';
     let micOn = false; // браузер принял команду «включить микрофон»
+    // Диагностика: что успел заметить микрофон и через сколько секунд всё закончилось
+    let t0 = 0, aud = false, snd = false, spc = false, errCode = '';
+    const diag = () => {
+      const s = t0 ? ((Date.now() - t0) / 1000).toFixed(1) : '?';
+      return 'запись ' + (aud ? '✓' : '✗') + ', звук ' + (snd ? '✓' : '✗') + ', голос ' + (spc ? '✓' : '✗') +
+        ', выключился через ' + s + ' с' + (errCode ? ', код: ' + errCode : '');
+    };
     const end = text => {
       if (got || my !== sess) return;
       got = true;
       clearTimeout(g);
+      const d = diag();
       try { rec.abort(); } catch (e) {}
-      fullDone(sound, text, heard, micOn);
+      fullDone(sound, text, heard, micOn, d);
     };
+    rec.onaudiostart = () => { aud = true; };
+    rec.onsoundstart = () => { snd = true; };
+    rec.onspeechstart = () => { spc = true; };
     rec.onresult = e => {
       try { heard = e.results[0][0].transcript || ''; } catch (x) {}
       micErr = null;
@@ -1263,27 +1274,28 @@ function fullCheck() {
     };
     rec.onerror = e => {
       if (e.error === 'aborted') return;
+      errCode = e.error || '';
       if (e.error !== 'no-speech') micErr = e.error;
       end(e.error === 'no-speech' ? 'ничего не услышал' : (MIC_SHORT[e.error] || 'ошибка ' + e.error));
     };
-    rec.onend = () => end('ничего не услышал');
+    rec.onend = () => end('ничего не услышал (выключился сам, без ошибки)');
     const g = setTimeout(() => end('ничего не услышал за 8 секунд'), 8000);
     chkShow('', '🎙️ Скажите в микрофон: hello');
     const tryStart = n => {
       if (got || my !== sess) return;
-      try { rec.start(); micOn = true; }
+      try { rec.start(); micOn = true; t0 = Date.now(); }
       catch (e) { if (n < 15) setTimeout(() => tryStart(n + 1), 200); else end('не удалось включить'); }
     };
     tryStart(0);
   });
 }
-function fullDone(sound, mic, heard, micOn) {
+function fullDone(sound, mic, heard, micOn, d) {
   fullBusy = false;
   chkNo++;
   const h = heard ? ' Услышано: «' + heard + '».' : '';
   if (!sound && !mic) chkShow('good', '✅ Готов к работе: звук и микрофон работают.' + h);
   else chkShow('bad', '⚠️ Звук: ' + (sound ? '❌ ' + sound : '✅') + '. Микрофон: ' + (mic ? '❌ ' + mic : '✅') + '.' + h +
-    ' Подробности: ' + (HAS_TTS ? ttsInfo() + '; ' : '') + 'микрофон ' + (micOn ? 'включился' : 'не включился') + '.');
+    ' Подробности: ' + (HAS_TTS ? ttsInfo() + '; ' : '') + 'микрофон ' + (micOn ? 'включился' : 'не включился') + (d ? ' (' + d + ')' : '') + '.');
 }
 
 window.addEventListener('online', quickCheck);
