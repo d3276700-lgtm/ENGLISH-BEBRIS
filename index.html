@@ -1090,7 +1090,9 @@ function resetAll() {
 // На Android диктор иногда «засыпает»: фраза принята, но не звучит. Тогда через 2 с будим его и повторяем (до 2 раз).
 const TTS_WAKE_MS = 2000, TTS_RETRIES = 2;
 const ttsStats = { restarts: 0, hung: 0, lastOk: null }; // для панели самопроверки
-function say(text, lang, cb) {
+// rate — скорость диктора (обычно 0.9; «🔊 Послушать» — медленнее)
+function say(text, lang, cb, rate) {
+  rate = rate || 0.9;
   const id = ++sayId;
   let finished = false;
   let spoke = false; // диктор действительно начал говорить (пришёл сигнал «начал»)
@@ -1109,7 +1111,7 @@ function say(text, lang, cb) {
   const timer = setTimeout(() => {
     if (HAS_TTS && !spoke && id === sayId) { gaveUp(); return; }
     finish();
-  }, 4000 + text.length * 150 + TTS_RETRIES * (TTS_WAKE_MS + 200));
+  }, 4000 + text.length * 150 * (0.9 / rate) + TTS_RETRIES * (TTS_WAKE_MS + 200));
   if (!HAS_TTS) { clearTimeout(timer); setTimeout(finish, 300); return; }
 
   const attempt = () => {
@@ -1120,7 +1122,7 @@ function say(text, lang, cb) {
       u.lang = lang;
       const v = pickVoice(lang);
       if (v) u.voice = v;
-      u.rate = 0.9;
+      u.rate = rate;
       const mine = () => say.u === u; // события от старых (отменённых) попыток не считаем
       u.onstart = () => {
         if (!mine()) return;
@@ -1381,8 +1383,9 @@ function listenAgain(i) {
   run = true;
   setStopBtn(true);
   st(i, '🔊 Слушайте на английском...', '#eff6ff', '#1e40af');
-  say(data[i].en, 'en-US', () => { if (run) listen(i); });
+  say(data[i].en, 'en-US', () => { if (run) listen(i); }, SLOW_RATE);
 }
+const SLOW_RATE = 0.65; // «🔊 Послушать» — диктор говорит медленнее
 
 // ===== Проверка ответа =====
 // Приводим текст к простому виду: маленькие буквы, раскрытые сокращения, числа словами
