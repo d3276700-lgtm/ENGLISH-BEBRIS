@@ -1246,34 +1246,64 @@ function listen(i) {
   let got = false;      // ответ уже обработан
   let started = false;  // наш сеанс микрофона действительно запустился
   const mine = () => run && my === sess && started && !got;
-  st(i, (ttsSilent ? '🔇 Диктора не слышно — проверьте громкость. ' : '') + '🎙️ Говорите по-английски...', '#fefce8', '#854d0e');
+  // Карточка из одного слова: Chrome часто выбрасывает короткое слово, поэтому ловим и черновую догадку
+  const need1 = words(data[i].en);
+  const oneWord = need1.length === 1;
+  let draft = [];  // черновые (предварительные) варианты распознавания
+  try { rec.interimResults = oneWord; } catch (e) {}
+  const tip = oneWord ? ' Короткое слово лучше сказать 2 раза: «' + need1[0] + ', ' + need1[0] + '».' : '';
+  st(i, (ttsSilent ? '🔇 Диктора не слышно — проверьте громкость. ' : '') + '🎙️ Говорите по-английски...' + tip, '#fefce8', '#854d0e');
+
+  // Проверяет варианты распознавания и показывает итог
+  const judge = list => {
+    let best = null;
+    list.forEach(t => {
+      const r = check(data[i].en, t);
+      if (!best || r.missing.length < best.missing.length) best = r;
+    });
+    if (best.ok) success(i, best.said);
+    else fail(i, '❌ Неправильно. Услышано: «' + best.said + '». Не хватает: ' + best.missing.join(', ') + tip);
+  };
+  // Микрофон закончил без окончательного ответа: если была черновая догадка — проверяем её
+  const noFinal = () => {
+    if (draft.length) judge(draft);
+    else fail(i, MIC_ERR['no-speech'] + tip);
+  };
 
   rec.onresult = e => {
     if (!mine()) return;
+    const res = e.results[e.results.length - 1];
+    const list = [];
+    for (let k = 0; k < res.length; k++) if (res[k].transcript && res[k].transcript.trim()) list.push(res[k].transcript);
+    if (oneWord && res.isFinal === false) {
+      if (list.length) draft = list;
+      if (draft.some(t => check(data[i].en, t).ok)) {  // уже правильно — не ждём конца
+        got = true;
+        clearTimeout(guard);
+        try { rec.abort(); } catch (x) {}
+        if (micErr) { micErr = null; quickCheck(); }
+        judge(draft);
+      }
+      return;
+    }
     got = true;
     clearTimeout(guard);
     if (micErr) { micErr = null; quickCheck(); }
-    const res = e.results[0];
-    let best = null;
-    for (let k = 0; k < res.length; k++) {
-      const r = check(data[i].en, res[k].transcript);
-      if (!best || r.missing.length < best.missing.length) best = r;
-    }
-    if (best.ok) success(i, best.said);
-    else fail(i, '❌ Неправильно. Услышано: «' + best.said + '». Не хватает: ' + best.missing.join(', '));
+    if (list.length) judge(list); else noFinal();
   };
   rec.onerror = e => {
     if (!mine() || e.error === 'aborted') return;
     got = true;
     clearTimeout(guard);
-    if (e.error !== 'no-speech') { micErr = e.error; quickCheck(); }
+    if (e.error === 'no-speech') { noFinal(); return; }
+    micErr = e.error; quickCheck();
     fail(i, MIC_ERR[e.error] || ('🤔 Микрофон не сработал (код: ' + e.error + '). Нажмите «Повторить» или «🔧 Проверить звук и микрофон» вверху страницы.'));
   };
   rec.onend = () => {
     if (!mine()) return;
     got = true;
     clearTimeout(guard);
-    fail(i, MIC_ERR['no-speech']);
+    noFinal();
   };
 
   // Ограничение по времени: если браузер ничего не сообщил за 15 секунд — считаем, что не расслышал
@@ -1281,7 +1311,7 @@ function listen(i) {
     if (!run || my !== sess || got) return;
     got = true;
     try { rec.abort(); } catch (e) {}
-    fail(i, MIC_ERR['no-speech']);
+    noFinal();
   }, 15000);
 
   // Если прошлое прослушивание ещё не закончилось, браузер не даёт включить микрофон — пробуем снова
@@ -1380,9 +1410,10 @@ function words(s) {
 // Одинаково звучащие слова: для карточек из одного слова распознавание часто пишет «двойника»
 const SOUND_SAME = {
   whose: ['who s', 'whos', 'hoos', 'who is'], which: ['witch', 'wich'],
-  where: ['wear', 'ware', 'we re'], why: ['y', 'wye', 'wai'],
-  what: ['watt', 'wat', 'wot'], who: ['hoo', 'hu', 'whoo'], when: ['wen', 'win'],
-  how: ['hao', 'howe'],
+  where: ['wear', 'ware', 'we re', 'wair', 'were'], why: ['y', 'wye', 'wai', 'whyy', 'wy'],
+  what: ['watt', 'wat', 'wot', 'whut', 'what s'], who: ['hoo', 'hu', 'whoo', 'who s', 'hooh'],
+  when: ['wen', 'win', 'whan', 'wenn'],
+  how: ['hao', 'howe', 'hau', 'hou', 'ow', 'wow', 'hal', 'hows', 'how s', 'ho', 'ha'],
 };
 function check(expected, said) {
   const need = words(expected), got = words(said);
@@ -1500,6 +1531,7 @@ function fullCheck() {
       try { rec.abort(); } catch (e) {}
       fullDone(sound, text, heard, micOn, d);
     };
+    try { rec.interimResults = false; } catch (e) {}
     rec.onaudiostart = () => { aud = true; };
     rec.onsoundstart = () => { snd = true; };
     rec.onspeechstart = () => { spc = true; };
