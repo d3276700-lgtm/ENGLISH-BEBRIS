@@ -1377,8 +1377,16 @@ function words(s) {
 }
 
 // Сказаны ли все слова фразы (в длинной фразе, от 5 слов, прощаем одно)
+// Одинаково звучащие слова: для карточек из одного слова распознавание часто пишет «двойника»
+const SOUND_SAME = {
+  whose: ['who s', 'whos', 'hoos', 'who is'], which: ['witch', 'wich'],
+  where: ['wear', 'ware', 'we re'], why: ['y', 'wye', 'wai'],
+  what: ['watt', 'wat', 'wot'], who: ['hoo', 'hu', 'whoo'], when: ['wen', 'win'],
+  how: ['hao', 'howe'],
+};
 function check(expected, said) {
   const need = words(expected), got = words(said);
+  if (need.length === 1 && (SOUND_SAME[need[0]] || []).includes(got.join(' '))) return { ok: true, missing: [], said };
   const pool = {};
   got.forEach(w => pool[w] = (pool[w] || 0) + 1);
   const missing = [];
