@@ -1089,7 +1089,7 @@ function resetAll() {
 // Страховка по времени: в Chrome иногда не приходит сигнал «договорил» и тренажёр зависал.
 // На Android диктор иногда «засыпает»: фраза принята, но не звучит. Тогда через 2 с будим его и повторяем (до 2 раз).
 const TTS_WAKE_MS = 2000, TTS_RETRIES = 2;
-const ttsStats = { restarts: 0, hung: 0, lastOk: null }; // для панели самопроверки
+const ttsStats = { restarts: 0, hung: 0, lastOk: null, lastErr: '' }; // для панели самопроверки
 // rate — скорость диктора (обычно 0.9; «🔊 Послушать» — медленнее)
 function say(text, lang, cb, rate) {
   rate = rate || 0.9;
@@ -1133,6 +1133,7 @@ function say(text, lang, cb, rate) {
       u.onerror = e => {
         if (!mine()) return;
         const code = e && e.error;
+        if (!spoke) ttsStats.lastErr = code || 'без кода'; // для панели: чем именно отказал диктор
         if (code && code !== 'interrupted' && code !== 'canceled') { ttsErr = code; quickCheck(); }
         finish();
       };
@@ -1148,7 +1149,7 @@ function say(text, lang, cb, rate) {
         try { window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
         setTimeout(attempt, 150);
       }, TTS_WAKE_MS);
-    } catch (e) { clearTimeout(timer); setTimeout(finish, 300); }
+    } catch (e) { ttsStats.lastErr = 'сбой: ' + ((e && e.message) || e); clearTimeout(timer); setTimeout(finish, 300); }
   };
 
   // Если прошлая фраза ещё звучит — останавливаем её и ждём 0,1 с:
@@ -1453,7 +1454,8 @@ function ttsInfo() {
   const vs = voicesNow();
   const has = l => vs.some(v => String(v.lang || '').replace('_', '-').toLowerCase().startsWith(l));
   return 'голосов: ' + vs.length + (vs.length ? ' (англ. ' + (has('en') ? '✓' : '✗') + ', рус. ' + (has('ru') ? '✓' : '✗') + ')' : '') +
-    ', перезапусков диктора: ' + ttsStats.restarts + ', зависал: ' + ttsStats.hung + ' раз';
+    ', перезапусков диктора: ' + ttsStats.restarts + ', зависал: ' + ttsStats.hung + ' раз' +
+    (ttsStats.lastErr ? ', отказ диктора: ' + ttsStats.lastErr : '');
 }
 function voicesNow() {
   try { return window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
@@ -1511,6 +1513,7 @@ function fullCheck() {
   chkNo++;
   chkShow('', '🔊 Сейчас прозвучит фраза...');
   ttsSilent = false; // по кнопке проверяем «с нуля», с перезапусками диктора
+  ttsStats.lastErr = '';
   say('Hello! Say: hello.', 'en-US', spoke => {
     const sound = !HAS_TTS ? 'нет голоса в браузере' : spoke ? null : 'диктора не слышно';
     if (HAS_TTS) { ttsSilent = !spoke; if (spoke) ttsErr = null; }
