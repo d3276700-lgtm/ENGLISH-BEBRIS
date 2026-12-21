@@ -25,7 +25,9 @@
   .st { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; }
   .card.active .st { display: block; }
   .words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
-  .hb { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .hb { display: flex; gap: 6px; flex-shrink: 0; align-items: flex-start; }
+  .hb button { white-space: nowrap; }
+  @media (max-width: 480px) { .head { flex-wrap: wrap; } .hb { width: 100%; } .hb button { flex: 1; } }
   .wbtn { background: #7e3af2; color: #fff; border: none; padding: 10px 14px; min-height: 42px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
   .chip.lit { background: #ede9fe; border-color: #7e3af2; box-shadow: 0 0 0 2px #c4b5fd; }
   .chip { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
@@ -1206,7 +1208,7 @@ function draw() {
       `<div class="en" onclick="sayPhrase(${i})">${i + 1}. ${esc(p.en)}<span class="ok">✓</span></div>` +
       `<div class="tr">${esc(p.tr)}</div><div class="ru">${esc(p.ru)}</div>` +
       (p.c ? `<div class="cnt">в фильмах: ${p.c.toLocaleString('ru-RU')} раз</div>` : '') +
-      `</div><div class="hb"><button class="btn" onclick="go(${i})">▶ Начать</button><button class="wbtn" onclick="sayWords(${i})">🧩 По словам</button></div></div>` +
+      `</div><div class="hb"><button class="wbtn" onclick="sayWords(${i})">🧩 По словам</button><button class="btn" onclick="go(${i})">▶ Начать</button></div></div>` +
       `<div class="st" id="s${i}"></div><div class="words">${chips}</div></div>`;
   }).join('');
   showProgress();
