@@ -1331,10 +1331,10 @@ function sayWords(i) {
   run = true;
   byWords = true;
   setStopBtn(true);
-  wordsStep(i);
+  wordsStep(i, true);
 }
 function nextPhrase(i) { if (byWords) sayWords(i); else go(i); }
-function wordsStep(i) {
+function wordsStep(i, first) {
   if (!run) { stopAll(); return; }
   if (i >= data.length) { finishLesson(); return; }
   const my = sess, c = $('c' + i), ws = data[i].w;
@@ -1361,7 +1361,10 @@ function wordsStep(i) {
     lit(k);
     say(ws[k].e, 'en-US', () => { if (alive()) say(ws[k].r.replace(/\s*\/\s*/g, ', '), 'ru-RU', () => { if (alive()) setTimeout(() => next(k + 1), 250); }); }, SLOW_RATE);
   };
-  next(0);
+  // Магнитола/телефон «проглатывают» начало звука: после нажатия сначала короткое «По словам»
+  // (оно же будит звук на iPhone прямо по нажатию), пауза — и только потом первое слово
+  if (first) say('По словам', 'ru-RU', () => { if (alive()) setTimeout(() => next(0), 600); });
+  else setTimeout(() => next(0), 700);
 }
 
 // ===== Строка состояния под фразой =====
