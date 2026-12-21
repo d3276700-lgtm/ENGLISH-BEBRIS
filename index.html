@@ -1324,13 +1324,23 @@ function sayPhrase(i) { stopAll(); say(data[i].en, 'en-US'); }
 function sayWord(i, k) { stopAll(); say(data[i].w[k].e, 'en-US'); }
 
 // «🧩 По словам»: каждое слово и перевод по очереди, потом вся фраза
+// Режим остаётся и для следующих фраз (после «Отлично» и по «⏭ Дальше»), пока не нажали «▶ Начать» или «Стоп»
+let byWords = false;
 function sayWords(i) {
   stopAll();
   run = true;
+  byWords = true;
   setStopBtn(true);
+  wordsStep(i);
+}
+function nextPhrase(i) { if (byWords) sayWords(i); else go(i); }
+function wordsStep(i) {
+  if (!run) { stopAll(); return; }
+  if (i >= data.length) { finishLesson(); return; }
   const my = sess, c = $('c' + i), ws = data[i].w;
   document.querySelectorAll('.card.active').forEach(x => x.classList.remove('active'));
   c.classList.add('active');
+  c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   st(i, '🧩 Разбираем по словам...', '#f5f3ff', '#5b21b6');
   btns(i);
   const lit = k => {
@@ -1345,7 +1355,7 @@ function sayWords(i) {
       unlit();
       st(i, '🔊 Вся фраза целиком...', '#eff6ff', '#1e40af');
       btns(i);
-      say(data[i].en, 'en-US', () => { if (alive()) { st(i, '✅ Разобрали. Нажмите «▶ Начать», чтобы повторить вслух', '#f0fdf4', '#166534'); btns(i); run = false; setStopBtn(false); } }, SLOW_RATE);
+      say(data[i].en, 'en-US', () => { if (alive()) listen(i); }, SLOW_RATE); // теперь говорите вы
       return;
     }
     lit(k);
@@ -1370,6 +1380,7 @@ function setStopBtn(show) {
 // ===== Тренировка =====
 function stopAll() {
   run = false;
+  byWords = false;
   sess++;
   hush();
   if (rec) try { rec.abort(); } catch (e) {}
@@ -1381,6 +1392,7 @@ function stopAll() {
 function go(i) {
   stopAll();
   run = true;
+  byWords = false;
   setStopBtn(true);
   step(i);
 }
@@ -1527,7 +1539,7 @@ function success(i, said) {
   afterMicOff(() => {
     if (!run || my !== sess) return;
     say('Okay!', 'en-US', () => {
-      if (run && my === sess) setTimeout(() => step(i + 1), 400);
+      if (run && my === sess) setTimeout(() => (byWords ? wordsStep : step)(i + 1), 400);
     });
   });
 }
@@ -1555,7 +1567,7 @@ function btns(i) {
   if (!e) return;
   const b = document.createElement('div');
   b.className = 'acts';
-  b.innerHTML = `<button class="mini" onclick="retry(${i})">🎙 Повторить</button><button class="mini alt" onclick="listenAgain(${i})">🔊 Послушать</button><button class="mini skip" onclick="go(${i + 1})">⏭ Дальше</button>`;
+  b.innerHTML = `<button class="mini" onclick="retry(${i})">🎙 Повторить</button><button class="mini alt" onclick="listenAgain(${i})">🔊 Послушать</button><button class="mini skip" onclick="nextPhrase(${i + 1})">⏭ Дальше</button>`;
   e.appendChild(b);
 }
 
