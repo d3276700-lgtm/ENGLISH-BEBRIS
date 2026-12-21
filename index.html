@@ -1016,6 +1016,7 @@ if (!(cur >= 0 && cur < lessons.length)) cur = 0;
 let data = lessons[cur];
 let done = [];
 let run = false;   // идёт ли сейчас тренировка
+let micLive = false; // микрофон сейчас включён
 let sess = 0;      // номер текущего прослушивания микрофона (старые ответы игнорируются)
 let sayId = 0;     // номер текущей фразы диктора (старые «договорил» игнорируются)
 let ttsSilent = false; // диктор не начал говорить (нет звука)
@@ -1224,9 +1225,11 @@ function step(i) {
   c.classList.add('active');
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   st(i, '🔊 Слушайте на английском...', '#eff6ff', '#1e40af');
+  btns(i);
   say(data[i].en, 'en-US', () => {
     if (!run) return;
     st(i, '🇷🇺 Перевод...', '#eff6ff', '#1e40af');
+    btns(i);
     say(data[i].ru.replace(/\s*\([^)]*\)/g, '').replace(/\s*\/\s*/g, ', '), 'ru-RU', () => { if (run) listen(i); });
   });
 }
@@ -1261,6 +1264,7 @@ function listen(i) {
   try { rec.interimResults = oneWord; } catch (e) {}
   const tip = oneWord ? ' Короткое слово лучше сказать 2 раза: «' + need1[0] + ', ' + need1[0] + '».' : '';
   st(i, (ttsSilent ? '🔇 Диктора не слышно — проверьте громкость. ' : '') + '🎙️ Говорите по-английски...' + tip, '#fefce8', '#854d0e');
+  btns(i);
 
   // Проверяет варианты распознавания и показывает итог
   const judge = list => {
@@ -1308,6 +1312,7 @@ function listen(i) {
     fail(i, MIC_ERR[e.error] || ('🤔 Микрофон не сработал (код: ' + e.error + '). Нажмите «Повторить» или «🔧 Проверить звук и микрофон» вверху страницы.'));
   };
   rec.onend = () => {
+    micLive = false;
     if (!mine()) return;
     got = true;
     clearTimeout(guard);
@@ -1325,7 +1330,7 @@ function listen(i) {
   // Если прошлое прослушивание ещё не закончилось, браузер не даёт включить микрофон — пробуем снова
   const tryStart = n => {
     if (!run || my !== sess || got) return;
-    try { rec.start(); started = true; }
+    try { rec.start(); started = true; micLive = true; }
     catch (e) { if (n < 15) setTimeout(() => tryStart(n + 1), 200); }
   };
   tryStart(0);
@@ -1362,7 +1367,7 @@ function success(i, said) {
 function afterMicOff(cb) {
   let called = false;
   const t = setTimeout(() => go(), 1500);
-  const go = () => { if (called) return; called = true; clearTimeout(t); setTimeout(cb, 500); };
+  const go = () => { if (called) return; called = true; micLive = false; clearTimeout(t); setTimeout(cb, 500); };
   if (!rec) { go(); return; }
   rec.onend = go;
   try { rec.abort(); } catch (e) { go(); }
@@ -1371,6 +1376,12 @@ function afterMicOff(cb) {
 // Ошибка: показываем надпись и кнопки, сами ничего не повторяем
 function fail(i, text) {
   st(i, text, '#fef2f2', '#991b1b');
+  btns(i);
+}
+
+// Три большие кнопки под надписью фразы i. Видны всё время, пока фраза идёт:
+// нажатие сразу прерывает диктора/микрофон и делает своё.
+function btns(i) {
   const e = $('s' + i);
   if (!e) return;
   const b = document.createElement('div');
@@ -1379,17 +1390,36 @@ function fail(i, text) {
   e.appendChild(b);
 }
 
+// «Повторить» — в любой момент: прерывает диктора/микрофон и заново слушает
 function retry(i) {
+  const wasLive = micLive;
+  sess++;
+  hush();
+  const my = sess;
   run = true;
   setStopBtn(true);
-  listen(i);
+  st(i, '🎙️ Включаю микрофон...', '#fefce8', '#854d0e');
+  btns(i);
+  // Микрофон ещё включён — сначала дожидаемся, пока он выключится, иначе его «конец» спутает новое прослушивание
+  if (wasLive) afterMicOff(() => { if (run && my === sess) listen(i); });
+  else listen(i);
 }
 
 function listenAgain(i) {
+  const wasLive = micLive;
+  sess++;
+  hush();
+  const my = sess;
   run = true;
   setStopBtn(true);
   st(i, '🔊 Слушайте на английском...', '#eff6ff', '#1e40af');
-  say(data[i].en, 'en-US', () => { if (run) listen(i); }, SLOW_RATE);
+  btns(i);
+  const play = () => {
+    if (!run || my !== sess) return;
+    say(data[i].en, 'en-US', () => { if (run && my === sess) listen(i); }, SLOW_RATE);
+  };
+  // Пока микрофон включён, диктор на Android глохнет — сначала выключаем микрофон
+  if (wasLive) afterMicOff(play); else play();
 }
 const SLOW_RATE = 0.65; // «🔊 Послушать» — диктор говорит медленнее
 
