@@ -25,6 +25,9 @@
   .st { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; }
   .card.active .st { display: block; }
   .words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
+  .hb { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .wbtn { background: #7e3af2; color: #fff; border: none; padding: 10px 14px; min-height: 42px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .chip.lit { background: #ede9fe; border-color: #7e3af2; box-shadow: 0 0 0 2px #c4b5fd; }
   .chip { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
   .ok { display: none; color: #0e9f6e; font-size: 13px; margin-left: 6px; }
   .card.done .ok { display: inline; }
@@ -980,6 +983,137 @@ const lessonInfo = [
   ...VOPROSY.map((t, k) => ({ title: 'Вопросы, урок ' + (k + 1) + ': ' + t.name, name: 'Урок ' + (k + 1) + ' — ' + t.name, key: 'q' + (k + 1) })),
 ];
 const lessons = [L1, L2, L3, ...PHRASE_TOPICS.map(t => t.items), ...SRAZU.map(t => t.items), ...VOPROSY.map(t => t.items)];
+// ===== Разбор всех слов фразы (дополняем готовые разборы словарём из всех уроков) =====
+const XW = {}; // ручной словарик для слов, которых нет ни в одном разборе (заполняется ниже)
+function wtok(s) { return String(s).replace(/’/g, "'").match(/[A-Za-z0-9]+(?:'[A-Za-z]+)?/g) || []; }
+function wsame(c, p) {
+  if (c === p) return true;
+  if (p.includes("'") && p.split("'")[0] === c) return true;          // why's ~ why
+  if (c.length >= 3 && p.startsWith(c) && p.length - c.length <= 3) return true; // kid ~ kidding
+  if (c.endsWith('e') && p === c.slice(0, -1) + 'ing') return true;   // come ~ coming
+  return false;
+}
+Object.assign(XW, {
+  "the": {e:"the", t:"[зэ]", r:"этот, тот (артикль)"},
+  "a": {e:"a", t:"[э]", r:"один, какой-то (артикль)"},
+  "an": {e:"an", t:"[эн]", r:"один, какой-то (артикль)"},
+  "be": {e:"be", t:"[би:]", r:"быть"},
+  "on": {e:"on", t:"[он]", r:"на"},
+  "my": {e:"my", t:"[май]", r:"мой"},
+  "at": {e:"at", t:"[эт]", r:"в, у"},
+  "of": {e:"of", t:"[ов]", r:"из, о (предлог)"},
+  "if": {e:"if", t:"[иф]", r:"если"},
+  "or": {e:"or", t:"[о:]", r:"или"},
+  "put": {e:"put", t:"[пут]", r:"класть, ставить"},
+  "oh": {e:"oh", t:"[оу]", r:"о!, ой"},
+  "america": {e:"America", t:"[эмЭрика]", r:"Америка"},
+  "yeah": {e:"yeah", t:"[йэ]", r:"ага, да"},
+  "up": {e:"up", t:"[ап]", r:"вверх"},
+  "down": {e:"down", t:"[дАун]", r:"вниз"},
+  "over": {e:"over", t:"[Оувэ]", r:"над, через; окончено"},
+  "by": {e:"by", t:"[бай]", r:"у, около; к (сроку)"},
+  "travel": {e:"travel", t:"[трЭвл]", r:"путешествовать"},
+  "make": {e:"make", t:"[мэйк]", r:"делать"},
+  "had": {e:"had", t:"[хэд]", r:"имел, был (прошедшее)"},
+  "run": {e:"run", t:"[ран]", r:"бежать"},
+  "these": {e:"these", t:"[зи:з]", r:"эти"},
+  "better": {e:"better", t:"[бЭтэ]", r:"лучше"},
+  "i'm": {e:"I'm", t:"[айм]", r:"я (есть)"},
+  "you're": {e:"you're", t:"[йо:]", r:"ты (есть)"},
+  "we're": {e:"we're", t:"[уиэ]", r:"мы (есть)"},
+  "they're": {e:"they're", t:"[зэа]", r:"они (есть)"},
+  "he's": {e:"he's", t:"[хи:з]", r:"он (есть)"},
+  "she's": {e:"she's", t:"[ши:з]", r:"она (есть)"},
+  "it's": {e:"it's", t:"[итс]", r:"это (есть)"},
+  "what's": {e:"what's", t:"[wотс]", r:"что (есть)"},
+  "how's": {e:"how's", t:"[хАуз]", r:"как (есть)"},
+  "where's": {e:"where's", t:"[wэаз]", r:"где (есть)"},
+  "there's": {e:"there's", t:"[зэаз]", r:"есть, имеется"},
+  "why's": {e:"why's", t:"[wайз]", r:"почему (есть)"},
+  "i'll": {e:"I'll", t:"[айл]", r:"я (буду, сделаю)"},
+  "you'll": {e:"you'll", t:"[йу:л]", r:"ты (будешь)"},
+  "we'll": {e:"we'll", t:"[уи:л]", r:"мы (будем)"},
+  "i'd": {e:"I'd", t:"[айд]", r:"я бы"},
+  "i've": {e:"I've", t:"[айв]", r:"я (имею, уже)"},
+  "we've": {e:"we've", t:"[уи:в]", r:"мы (имеем, уже)"},
+  "didn't": {e:"didn't", t:"[дИднт]", r:"не (в прошлом)"},
+  "won't": {e:"won't", t:"[wОунт]", r:"не буду, не станет"},
+  "how'd": {e:"how'd", t:"[хАуд]", r:"как (прошло)"}
+});
+Object.assign(XW, {
+  "you": {e:"you", t:"[йу:]", r:"ты, вы, тебя"},
+  "to": {e:"to", t:"[ту]", r:"к, в; частица перед глаголом"}
+});
+function fillWords(all) {
+  const cnt = {};
+  all.forEach(p => p.w.forEach(w => {
+    const k = wtok(w.e).join(' ').toLowerCase(); if (!k) return;
+    const v = (cnt[k] = cnt[k] || {}), vk = w.t + '|' + w.r;
+    v[vk] = v[vk] || { n: 0, w }; v[vk].n++;
+  }));
+  const dict = {};
+  for (const k in cnt) dict[k] = Object.values(cnt[k]).sort((a, b) => b.n - a.n)[0].w;
+  const look = x => {
+    if (XW[x]) return XW[x];
+    if (dict[x]) return dict[x];
+    const tries = [x.replace(/'s$/, ''), x.replace(/s$/, ''), x.replace(/es$/, ''), x.replace(/ed$/, ''), x.replace(/d$/, ''),
+      x.replace(/ing$/, ''), x.replace(/ing$/, 'e'), x.replace(/(.)\1ing$/, '$1'), x.replace(/(.)\1ed$/, '$1'), x.replace(/ied$/, 'y'), x.replace(/ies$/, 'y')];
+    for (const b of tries) if (b !== x && (XW[b] || dict[b])) return XW[b] || dict[b];
+    return null;
+  };
+  const miss = {}; // слова без перевода (для проверки)
+  all.forEach(p => {
+    const orig = wtok(p.en), t = orig.map(x => x.toLowerCase()), cov = t.map(() => false), out = [];
+    p.w.forEach(w => {
+      const k = wtok(w.e).map(x => x.toLowerCase());
+      let pos = -1;
+      for (const kk of (k.length === 2 ? [k, [k[1], k[0]]] : [k])) {
+        for (let i = 0; i < t.length && pos < 0; i++) {
+          if (cov[i] || !wsame(kk[0], t[i])) continue;
+          const idx = [i]; let j = i;
+          for (let m = 1; m < kk.length; m++) {
+            let f = -1;
+            for (let q = j + 1; q <= j + 3 && q < t.length; q++) if (!cov[q] && wsame(kk[m], t[q])) { f = q; break; }
+            if (f < 0) break; idx.push(f); j = f;
+          }
+          if (idx.length === kk.length) { idx.forEach(q => cov[q] = true); pos = Math.min(...idx); }
+        }
+        if (pos >= 0) break;
+      }
+      out.push({ pos: pos < 0 ? 999 : pos, w });
+    });
+    for (let i = 0; i < t.length; i++) {
+      if (cov[i]) continue;
+      let hit = null;
+      for (const n of [3, 2]) { // устойчивые сочетания из словаря: a lot of, New York…
+        const k = t.slice(i, i + n).join(' ');
+        if (i + n <= t.length && !t.slice(i, i + n).some((x, q) => cov[i + q]) && (XW[k] || dict[k])) {
+          const d = XW[k] || dict[k];
+          hit = { pos: i, w: { e: wtok(d.e).join(' ').toLowerCase() === k ? d.e : orig.slice(i, i + n).join(' '), t: d.t, r: d.r } };
+          for (let q = 0; q < n; q++) cov[i + q] = true; break;
+        }
+      }
+      if (!hit) {
+        const d = look(t[i]);
+        if (!d) { miss[t[i]] = (miss[t[i]] || 0) + 1; continue; }
+        let e = orig[i];
+        if (i === 0 && !/^I($|')/.test(e) && !/^[A-Z]/.test(d.e)) e = e.toLowerCase();
+        hit = { pos: i, w: { e, t: d.t, r: d.r } }; cov[i] = true;
+      }
+      out.push(hit);
+    }
+    // do/does/did в вопросе перед «кто делает» — служебное слово, а не «делать»
+    if (/\?/.test(p.en)) out.forEach(x => {
+      const k = x.w.e.toLowerCase();
+      if (/^(do|does|did)$/.test(k) && /^(i|you|we|they|he|she|it|this|that|your|my|the|a|anyone|anybody|someone|everyone)$/.test(t[x.pos + 1] || ''))
+        x.w = { e: x.w.e, t: x.w.t, r: k === 'did' ? 'вопрос о прошлом (не переводится)' : 'вопрос (не переводится)' };
+    });
+    const seen = new Set();
+    p.w = out.sort((a, b) => a.pos - b.pos).map(x => x.w).filter(w => { const k = w.e.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  });
+  return miss;
+}
+fillWords(lessons.flat());
 const FIRST_PHRASE = 3; // номер первого урока «Живые фразы»
 const FIRST_SRAZU = FIRST_PHRASE + PHRASE_TOPICS.length; // номер первого урока «Английский сразу»
 const FIRST_VOPROS = FIRST_SRAZU + SRAZU.length; // номер первого урока «Вопросы»
@@ -1065,14 +1199,14 @@ function toggleMenu(show, grp) {
 function draw() {
   $('list').innerHTML = data.map((p, i) => {
     const chips = p.w.map((x, k) =>
-      `<div class="chip" onclick="sayWord(${i},${k})"><b>🔊 ${esc(x.e)}</b> <span style="color:#1a56db">${esc(x.t)}</span> <span style="color:#4b5563">${esc(x.r)}</span></div>`
+      `<div class="chip" id="w${i}_${k}" onclick="sayWord(${i},${k})"><b>🔊 ${esc(x.e)}</b> <span style="color:#1a56db">${esc(x.t)}</span> <span style="color:#4b5563">${esc(x.r)}</span></div>`
     ).join('');
     return `<div class="card ${done.includes(i) ? 'done' : ''}" id="c${i}">` +
       `<div class="head"><div>` +
       `<div class="en" onclick="sayPhrase(${i})">${i + 1}. ${esc(p.en)}<span class="ok">✓</span></div>` +
       `<div class="tr">${esc(p.tr)}</div><div class="ru">${esc(p.ru)}</div>` +
       (p.c ? `<div class="cnt">в фильмах: ${p.c.toLocaleString('ru-RU')} раз</div>` : '') +
-      `</div><button class="btn" onclick="go(${i})">▶ Начать</button></div>` +
+      `</div><div class="hb"><button class="btn" onclick="go(${i})">▶ Начать</button><button class="wbtn" onclick="sayWords(${i})">🧩 По словам</button></div></div>` +
       `<div class="st" id="s${i}"></div><div class="words">${chips}</div></div>`;
   }).join('');
   showProgress();
@@ -1176,14 +1310,47 @@ function pickVoice(lang) {
 }
 if (HAS_TTS) try { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => quickCheck(); } catch (e) {}
 
+function unlit() { document.querySelectorAll('.chip.lit').forEach(x => x.classList.remove('lit')); }
 function hush() {
   sayId++;
+  unlit();
   if (HAS_TTS) try { window.speechSynthesis.cancel(); } catch (e) {}
 }
 
 // Нажатие на фразу или слово — просто послушать (тренировка при этом останавливается)
 function sayPhrase(i) { stopAll(); say(data[i].en, 'en-US'); }
 function sayWord(i, k) { stopAll(); say(data[i].w[k].e, 'en-US'); }
+
+// «🧩 По словам»: каждое слово и перевод по очереди, потом вся фраза
+function sayWords(i) {
+  stopAll();
+  run = true;
+  setStopBtn(true);
+  const my = sess, c = $('c' + i), ws = data[i].w;
+  document.querySelectorAll('.card.active').forEach(x => x.classList.remove('active'));
+  c.classList.add('active');
+  st(i, '🧩 Разбираем по словам...', '#f5f3ff', '#5b21b6');
+  btns(i);
+  const lit = k => {
+    unlit();
+    const w = $('w' + i + '_' + k);
+    if (w) { w.classList.add('lit'); w.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  };
+  const alive = () => run && my === sess;
+  const next = k => {
+    if (!alive()) { unlit(); return; }
+    if (k >= ws.length) {
+      unlit();
+      st(i, '🔊 Вся фраза целиком...', '#eff6ff', '#1e40af');
+      btns(i);
+      say(data[i].en, 'en-US', () => { if (alive()) { st(i, '✅ Разобрали. Нажмите «▶ Начать», чтобы повторить вслух', '#f0fdf4', '#166534'); btns(i); run = false; setStopBtn(false); } }, SLOW_RATE);
+      return;
+    }
+    lit(k);
+    say(ws[k].e, 'en-US', () => { if (alive()) say(ws[k].r.replace(/\s*\/\s*/g, ', '), 'ru-RU', () => { if (alive()) setTimeout(() => next(k + 1), 250); }); }, SLOW_RATE);
+  };
+  next(0);
+}
 
 // ===== Строка состояния под фразой =====
 function st(i, text, bg, color) {
