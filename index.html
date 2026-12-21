@@ -44,6 +44,10 @@
   .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .mini { background: #0e9f6e; color: #fff; border: none; padding: 9px 14px; min-height: 42px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
   .mini.alt { background: #1a56db; }
+  .mini.skip { background: #6b7280; }
+  /* Текущая фраза: большие кнопки, чтобы легко попасть пальцем (например, в машине) */
+  .card.active .acts { gap: 10px; margin-top: 12px; }
+  .card.active .acts .mini { flex: 1 1 140px; min-height: 76px; font-size: 21px; border-radius: 12px; padding: 12px 10px; }
   .chk { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; font-weight: 600; text-align: center; border: 1px solid #e5e7eb; background: #f9fafb; color: #374151; }
   .chk.good { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
   .chk.bad { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
@@ -1232,6 +1236,7 @@ function finishLesson() {
   run = false;
   sess++;
   setStopBtn(false);
+  $('c' + (data.length - 1)).classList.add('active'); // если пришли сюда кнопкой «⏭ Дальше»
   st(data.length - 1, `🎉 Урок пройден! Изучено ${done.length} из ${data.length}.` +
     (done.length < data.length ? ' Фразы без ✓ можно повторить кнопкой «▶ Начать».' : ''), '#ecfdf5', '#065f46');
 }
@@ -1370,7 +1375,7 @@ function fail(i, text) {
   if (!e) return;
   const b = document.createElement('div');
   b.className = 'acts';
-  b.innerHTML = `<button class="mini" onclick="retry(${i})">🎙 Повторить</button><button class="mini alt" onclick="listenAgain(${i})">🔊 Послушать</button>`;
+  b.innerHTML = `<button class="mini" onclick="retry(${i})">🎙 Повторить</button><button class="mini alt" onclick="listenAgain(${i})">🔊 Послушать</button><button class="mini skip" onclick="go(${i + 1})">⏭ Дальше</button>`;
   e.appendChild(b);
 }
 
