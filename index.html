@@ -1445,8 +1445,11 @@ function finishLesson() {
     (done.length < data.length ? ' Фразы без ✓ можно повторить кнопкой «▶ Начать».' : ''), '#ecfdf5', '#065f46');
 }
 
-// Включает микрофон для фразы i (без озвучки)
-function listen(i) {
+// Черновой (не окончательный) ответ. Chrome на Android иногда помечает черновик «готовым», но с уверенностью 0.
+const isDraft = res => res.isFinal === false || (res.isFinal === true && !!res[0] && res[0].confidence === 0);
+
+// Включает микрофон для фразы i (без озвучки). again — это автоматическая вторая попытка
+function listen(i, again) {
   if (!run) return;
   if (!rec) {
     run = false;
@@ -1458,13 +1461,15 @@ function listen(i) {
   let got = false;      // ответ уже обработан
   let started = false;  // наш сеанс микрофона действительно запустился
   const mine = () => run && my === sess && started && !got;
-  // Карточка из одного слова: Chrome часто выбрасывает короткое слово, поэтому ловим и черновую догадку
+  // Браузер иногда выключается без окончательного ответа (короткое слово, магнитола), поэтому ловим и черновую догадку
   const need1 = words(data[i].en);
   const oneWord = need1.length === 1;
+  let timedOut = false; // вышло время ожидания
   let draft = [];  // черновые (предварительные) варианты распознавания
-  try { rec.interimResults = oneWord; } catch (e) {}
+  let voice = false; // микрофон заметил голос
+  try { rec.lang = 'en-US'; rec.interimResults = true; } catch (e) {}
   const tip = oneWord ? ' Короткое слово лучше сказать 2 раза: «' + need1[0] + ', ' + need1[0] + '».' : '';
-  st(i, (ttsSilent ? '🔇 Диктора не слышно — проверьте громкость. ' : '') + '🎙️ Говорите по-английски...' + tip, '#fefce8', '#854d0e');
+  st(i, (ttsSilent ? '🔇 Диктора не слышно — проверьте громкость. ' : '') + (again ? '🎙️ Слов не разобрал, слушаю ещё раз. ' : '🎙️ ') + 'Говорите по-английски...' + tip, '#fefce8', '#854d0e');
   btns(i);
 
   // Проверяет варианты распознавания и показывает итог
@@ -1479,18 +1484,28 @@ function listen(i) {
   };
   // Микрофон закончил без окончательного ответа: если была черновая догадка — проверяем её
   const noFinal = () => {
-    if (draft.length) judge(draft);
-    else fail(i, MIC_ERR['no-speech'] + tip);
+    if (draft.length) { judge(draft); return; }
+    if (!again && !timedOut) { // один раз сами включаем микрофон заново
+      st(i, '🎙️ Слов не разобрал, сейчас послушаю ещё раз...', '#fefce8', '#854d0e');
+      btns(i);
+      setTimeout(() => { if (run && my === sess) listen(i, true); }, 300);
+      return;
+    }
+    fail(i, (voice ? '🤔 Голос слышу, но слова не разобрал. Скажите ещё раз, громче и чётче' : MIC_ERR['no-speech']) + tip);
   };
+  rec.onspeechstart = () => { voice = true; };
+  rec.onnomatch = () => { voice = true; }; // «голос был, слов не разобрал»; дальше придёт onend
 
   rec.onresult = e => {
     if (!mine()) return;
     const res = e.results[e.results.length - 1];
     const list = [];
     for (let k = 0; k < res.length; k++) if (res[k].transcript && res[k].transcript.trim()) list.push(res[k].transcript);
-    if (oneWord && res.isFinal === false) {
-      if (list.length) draft = list;
-      if (draft.some(t => check(data[i].en, t).ok)) {  // уже правильно — не ждём конца
+    if (isDraft(res)) {
+      // Черновик длинной фразы может прийти кусками — склеиваем
+      if (e.results.length > 1) draft = [Array.from(e.results).map(x => x[0] ? x[0].transcript : '').join(' ')];
+      else if (list.length) draft = list;
+      if (oneWord && draft.some(t => check(data[i].en, t).ok)) {  // уже правильно — не ждём конца
         got = true;
         clearTimeout(guard);
         try { rec.abort(); } catch (x) {}
@@ -1524,6 +1539,7 @@ function listen(i) {
   const guard = setTimeout(() => {
     if (!run || my !== sess || got) return;
     got = true;
+    timedOut = true;
     try { rec.abort(); } catch (e) {}
     noFinal();
   }, 15000);
@@ -1741,7 +1757,8 @@ async function quickCheck() {
   else chkShow('good', '✅ Готов к работе');
 }
 
-// Полная проверка по нажатию: диктор говорит фразу, потом микрофон слушает
+// Полная проверка по нажатию: диктор говорит, микрофон слушает английский.
+// Если английских слов не получилось — тем же способом проверяем русский: так видно, в языке ли дело.
 function fullCheck() {
   stopAll();
   if (!HAS_TTS && !rec) { quickCheck(); return; }
@@ -1753,59 +1770,85 @@ function fullCheck() {
   say('Hello! Say: hello.', 'en-US', spoke => {
     const sound = !HAS_TTS ? 'нет голоса в браузере' : spoke ? null : 'диктора не слышно';
     if (HAS_TTS) { ttsSilent = !spoke; if (spoke) ttsErr = null; }
-    if (!rec) return fullDone(sound, 'нет распознавания речи в браузере', '', false);
-    const my = ++sess;
-    let got = false;
-    let heard = '';
-    let micOn = false; // браузер принял команду «включить микрофон»
-    // Диагностика: что успел заметить микрофон и через сколько секунд всё закончилось
-    let t0 = 0, aud = false, snd = false, spc = false, errCode = '';
-    const diag = () => {
-      const s = t0 ? ((Date.now() - t0) / 1000).toFixed(1) : '?';
-      return 'запись ' + (aud ? '✓' : '✗') + ', звук ' + (snd ? '✓' : '✗') + ', голос ' + (spc ? '✓' : '✗') +
-        ', выключился через ' + s + ' с' + (errCode ? ', код: ' + errCode : '');
-    };
-    const end = text => {
-      if (got || my !== sess) return;
-      got = true;
-      clearTimeout(g);
-      const d = diag();
-      try { rec.abort(); } catch (e) {}
-      fullDone(sound, text, heard, micOn, d);
-    };
-    try { rec.interimResults = false; } catch (e) {}
-    rec.onaudiostart = () => { aud = true; };
-    rec.onsoundstart = () => { snd = true; };
-    rec.onspeechstart = () => { spc = true; };
-    rec.onresult = e => {
-      try { heard = e.results[0][0].transcript || ''; } catch (x) {}
-      micErr = null;
-      end(heard ? '' : 'ничего не распознал');
-    };
-    rec.onerror = e => {
-      if (e.error === 'aborted') return;
-      errCode = e.error || '';
-      if (e.error !== 'no-speech') micErr = e.error;
-      end(e.error === 'no-speech' ? 'ничего не услышал' : (MIC_SHORT[e.error] || 'ошибка ' + e.error));
-    };
-    rec.onend = () => end('ничего не услышал (выключился сам, без ошибки)');
-    const g = setTimeout(() => end('ничего не услышал за 8 секунд'), 8000);
-    chkShow('', '🎙️ Скажите в микрофон: hello');
-    const tryStart = n => {
-      if (got || my !== sess) return;
-      try { rec.start(); micOn = true; t0 = Date.now(); }
-      catch (e) { if (n < 15) setTimeout(() => tryStart(n + 1), 200); else end('не удалось включить'); }
-    };
-    tryStart(0);
+    if (!rec) return fullDone(sound, { text: 'нет распознавания речи в браузере', heard: '' });
+    micTest('en-US', '🎙️ Скажите в микрофон: hello', en => {
+      if (!en.text || en.fatal) return fullDone(sound, en);
+      const my = sess;
+      chkShow('', '🔊 Английский не получился, теперь проверим русский...');
+      afterMicOff(() => {
+        if (my !== sess) return;
+        say('Теперь скажите: привет', 'ru-RU', () => {
+          micTest('ru-RU', '🎙️ Скажите по-русски: привет', ru => fullDone(sound, en, ru));
+        });
+      });
+    });
   });
 }
-function fullDone(sound, mic, heard, micOn, d) {
+
+// Одна проба микрофона на языке lang. cb({ text: причина или '', heard, micOn, d: подробности, fatal: другой язык не поможет })
+function micTest(lang, prompt, cb) {
+  const my = ++sess;
+  let got = false;
+  let heard = '';
+  let micOn = false; // браузер принял команду «включить микрофон»
+  // Диагностика: что успел заметить микрофон и через сколько секунд всё закончилось
+  let t0 = 0, aud = false, snd = false, spc = false, nom = false, errCode = '';
+  const diag = () => {
+    const s = t0 ? ((Date.now() - t0) / 1000).toFixed(1) : '?';
+    return 'запись ' + (aud ? '✓' : '✗') + ', звук ' + (snd ? '✓' : '✗') + ', голос ' + (spc ? '✓' : '✗') +
+      ', выключился через ' + s + ' с' + (nom ? ', ответ «слов не разобрал»' : '') + (errCode ? ', код: ' + errCode : '');
+  };
+  const end = (text, fatal) => {
+    if (got || my !== sess) return;
+    got = true;
+    clearTimeout(g);
+    const d = diag();
+    try { rec.abort(); } catch (e) {}
+    cb({ text: heard ? '' : text, heard, micOn, d, fatal: !!fatal });
+  };
+  const silent = () => (nom || spc) ? 'голос слышит, но слова не разобрал' : 'ничего не услышал';
+  try { rec.lang = lang; rec.interimResults = true; } catch (e) {}
+  rec.onaudiostart = () => { aud = true; };
+  rec.onsoundstart = () => { snd = true; };
+  rec.onspeechstart = () => { spc = true; };
+  rec.onnomatch = () => { nom = true; };
+  rec.onresult = e => {
+    if (my !== sess) return;
+    const res = e.results[e.results.length - 1];
+    try { heard = res[0].transcript.trim() || heard; } catch (x) {}
+    if (heard) micErr = null;
+    if (!isDraft(res)) end('ничего не распознал');
+  };
+  rec.onerror = e => {
+    if (got || my !== sess || e.error === 'aborted') return;
+    errCode = e.error || '';
+    if (e.error === 'no-speech') { end(silent()); return; }
+    micErr = e.error;
+    end(MIC_SHORT[e.error] || 'ошибка ' + e.error, e.error !== 'language-not-supported');
+  };
+  rec.onend = () => end(silent() + (nom ? '' : ' (выключился сам, без ошибки)'));
+  const g = setTimeout(() => end(silent() + ' за 8 секунд'), 8000);
+  chkShow('', prompt);
+  const tryStart = n => {
+    if (got || my !== sess) return;
+    try { rec.start(); micOn = true; t0 = Date.now(); }
+    catch (e) { if (n < 15) setTimeout(() => tryStart(n + 1), 200); else end('не удалось включить', true); }
+  };
+  tryStart(0);
+}
+
+// Итог проверки. en, ru — результаты micTest (ru есть, только если английский не получился)
+function fullDone(sound, en, ru) {
   fullBusy = false;
   chkNo++;
-  const h = heard ? ' Услышано: «' + heard + '».' : '';
-  if (!sound && !mic) chkShow('good', '✅ Готов к работе: звук и микрофон работают.' + h);
-  else chkShow('bad', '⚠️ Звук: ' + (sound ? '❌ ' + sound : '✅') + '. Микрофон: ' + (mic ? '❌ ' + mic : '✅') + '.' + h +
-    ' Подробности: ' + (HAS_TTS ? ttsInfo() + '; ' : '') + 'микрофон ' + (micOn ? 'включился' : 'не включился') + (d ? ' (' + d + ')' : '') + '.');
+  const h = en.heard ? ' Услышано: «' + en.heard + '».' : '';
+  if (!sound && !en.text) { chkShow('good', '✅ Готов к работе: звук и микрофон работают.' + h); return; }
+  const mic = r => 'микрофон ' + (r.micOn ? 'включился' : 'не включился') + (r.d ? ' (' + r.d + ')' : '');
+  const both = !ru ? '' : ru.heard
+    ? ' Русский: ✅ услышано «' + ru.heard + '». Значит, микрофон работает, не распознаётся именно английский.'
+    : ' Русский: ❌ ' + ru.text + '. Не распознаётся ни английский, ни русский.';
+  chkShow('bad', '⚠️ Звук: ' + (sound ? '❌ ' + sound : '✅') + '. Микрофон: ' + (en.text ? '❌ ' + en.text : '✅') + '.' + h + both +
+    ' Подробности: ' + (HAS_TTS ? ttsInfo() + '; ' : '') + mic(en) + (ru ? '; по-русски: ' + mic(ru) : '') + '.');
 }
 
 window.addEventListener('online', quickCheck);
