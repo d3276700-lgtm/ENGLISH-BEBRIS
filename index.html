@@ -1323,7 +1323,7 @@ function hush() {
 function sayPhrase(i) { stopAll(); say(data[i].en, 'en-US'); }
 function sayWord(i, k) { stopAll(); say(data[i].w[k].e, 'en-US'); }
 
-// «🧩 По словам»: каждое слово и перевод по очереди, потом вся фраза
+// «🧩 По словам»: вся фраза + перевод, потом каждое слово и перевод по очереди, потом снова вся фраза и микрофон
 // Режим остаётся и для следующих фраз (после «Отлично» и по «⏭ Дальше»), пока не нажали «▶ Начать» или «Стоп»
 let byWords = false;
 function sayWords(i) {
@@ -1361,10 +1361,27 @@ function wordsStep(i, first) {
     lit(k);
     say(ws[k].e, 'en-US', () => { if (alive()) say(ws[k].r.replace(/\s*\/\s*/g, ', '), 'ru-RU', () => { if (alive()) setTimeout(() => next(k + 1), 250); }); }, SLOW_RATE);
   };
+  // Сначала вся фраза и её перевод (смысл целиком), потом разбор по словам
+  const whole = () => {
+    if (!alive()) return;
+    st(i, '🔊 Вся фраза...', '#eff6ff', '#1e40af');
+    btns(i);
+    say(data[i].en, 'en-US', () => {
+      if (!alive()) return;
+      st(i, '🇷🇺 Перевод фразы...', '#eff6ff', '#1e40af');
+      btns(i);
+      say(data[i].ru.replace(/\s*\([^)]*\)/g, '').replace(/\s*\/\s*/g, ', '), 'ru-RU', () => {
+        if (!alive()) return;
+        st(i, '🧩 Разбираем по словам...', '#f5f3ff', '#5b21b6');
+        btns(i);
+        setTimeout(() => next(0), 500);
+      });
+    });
+  };
   // Магнитола/телефон «проглатывают» начало звука: после нажатия сначала короткое «По словам»
-  // (оно же будит звук на iPhone прямо по нажатию), пауза — и только потом первое слово
-  if (first) say('По словам', 'ru-RU', () => { if (alive()) setTimeout(() => next(0), 600); });
-  else setTimeout(() => next(0), 700);
+  // (оно же будит звук на iPhone прямо по нажатию), пауза — и только потом фраза
+  if (first) say('По словам', 'ru-RU', () => { if (alive()) setTimeout(whole, 600); });
+  else setTimeout(whole, 700);
 }
 
 // ===== Строка состояния под фразой =====
